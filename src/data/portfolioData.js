@@ -14,7 +14,7 @@ export const SITE_CONFIG = {
     'I craft conversion-focused digital interfaces, rhythmic brand reels, and kinetic motion graphics for ambitious startups, creators, and modern brands.',
   availability: 'Available for Select Freelance Projects',
   location: 'Remote · Worldwide',
-  email: 'naveenfreelance@gmail.com',
+  email: 'naveenfreelance006@gmail.com',
   socials: {
     linkedin: 'https://www.linkedin.com/in/naveenv-developer/',
     youtube: 'https://www.youtube.com/@NP_Contents/shorts',
