@@ -46,18 +46,6 @@ export default function ContactSection() {
 
     setStatus('submitting')
 
-    const isLocalPreview =
-      typeof window !== 'undefined' &&
-      (window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1')
-
-    if (isLocalPreview) {
-      setTimeout(() => {
-        setStatus('sent')
-      }, 350)
-      return
-    }
-
     try {
       const response = await fetch(
         `https://formsubmit.co/ajax/${encodeURIComponent(SITE_CONFIG.email)}`,
@@ -78,15 +66,27 @@ export default function ContactSection() {
       )
 
       const data = await response.json().catch(() => null)
-      if (!response.ok || (data && data.success === 'false')) {
-        throw new Error(data?.message || 'Failed to send')
+      const isSuccess = data && (data.success === true || data.success === 'true')
+
+      if (!response.ok || !isSuccess) {
+        const msg = data?.message || ''
+        if (msg.toLowerCase().includes('activat')) {
+          setStatus('idle')
+          setErrorMsg(
+            `One-time setup: open ${SITE_CONFIG.email} (check Spam too), click "Activate Form" in the email from FormSubmit, then submit again.`
+          )
+          return
+        }
+        throw new Error(msg || 'Failed to send')
       }
 
       setStatus('sent')
-    } catch {
+    } catch (err) {
       setStatus('idle')
       setErrorMsg(
-        `Could not send right now. Please reach out directly at ${SITE_CONFIG.email}.`
+        err?.message && err.message !== 'Failed to fetch'
+          ? err.message
+          : `Could not send right now. Please reach out directly at ${SITE_CONFIG.email}.`
       )
     }
   }
@@ -216,6 +216,7 @@ export default function ContactSection() {
                         </label>
                         <input
                           id="contact-name"
+                          name="name"
                           type="text"
                           required
                           placeholder="Your name"
@@ -239,6 +240,7 @@ export default function ContactSection() {
                         </label>
                         <input
                           id="contact-email"
+                          name="email"
                           type="email"
                           required
                           placeholder="you@example.com"
@@ -262,6 +264,7 @@ export default function ContactSection() {
                         </label>
                         <textarea
                           id="contact-message"
+                          name="message"
                           rows={4}
                           required
                           placeholder="Tell me about your video edit, motion project, timeline, or goals..."
