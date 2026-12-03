@@ -4,7 +4,8 @@ import { LinkedInIcon } from './BrandIcons'
 import { SITE_CONFIG } from '../data/portfolioData'
 import Reveal from './Reveal'
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/
+const REQUEST_TIMEOUT_MS = 15000
 
 export default function ContactSection() {
   const [copiedEmail, setCopiedEmail] = useState(false)
@@ -12,8 +13,11 @@ export default function ContactSection() {
     name: '',
     email: '',
     message: '',
+    website: '', // Hidden honeypot field for spam protection
   })
-  const [status, setStatus] = useState('idle') // idle | submitting | sent
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isSent, setIsSent] = useState(false)
+  const [submittedName, setSubmittedName] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
 
   const handleCopyEmail = async () => {
@@ -28,6 +32,8 @@ export default function ContactSection() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (isSubmitting) return
+
     setErrorMsg('')
 
     const name = formState.name.trim()
@@ -35,7 +41,12 @@ export default function ContactSection() {
     const message = formState.message.trim()
 
     if (!name || !email || !message) {
-      setErrorMsg('Please fill in your name, email, and project details.')
+      setErrorMsg('Please fill in your name, email address, and project brief.')
+      return
+    }
+
+    if (name.length < 2 || name.length > 100) {
+      setErrorMsg('Name must be between 2 and 100 characters.')
       return
     }
 
@@ -44,56 +55,63 @@ export default function ContactSection() {
       return
     }
 
-    setStatus('submitting')
+    if (message.length < 5 || message.length > 5000) {
+      setErrorMsg('Project brief must be between 5 and 5000 characters.')
+      return
+    }
+
+    setIsSubmitting(true)
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
 
     try {
-      const response = await fetch(
-        `https://formsubmit.co/ajax/${encodeURIComponent(SITE_CONFIG.email)}`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-          },
-          body: JSON.stringify({
-            name,
-            email,
-            message,
-            _subject: `Portfolio Inquiry from ${name}`,
-            _template: 'table',
-          }),
-        }
-      )
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          name,
+          email,
+          message,
+          website: formState.website,
+        }),
+        signal: controller.signal,
+      })
 
       const data = await response.json().catch(() => null)
-      const isSuccess = data && (data.success === true || data.success === 'true')
 
-      if (!response.ok || !isSuccess) {
-        const msg = data?.message || ''
-        if (msg.toLowerCase().includes('activat')) {
-          setStatus('idle')
-          setErrorMsg(
-            `One-time setup: open ${SITE_CONFIG.email} (check Spam too), click "Activate Form" in the email from FormSubmit, then submit again.`
-          )
-          return
-        }
-        throw new Error(msg || 'Failed to send')
+      if (!response.ok || !data?.ok) {
+        throw new Error(
+          data?.error || `Unable to send message (HTTP ${response.status}).`
+        )
       }
 
-      setStatus('sent')
+      setSubmittedName(name)
+      setIsSent(true)
+      setFormState({ name: '', email: '', message: '', website: '' })
     } catch (err) {
-      setStatus('idle')
-      setErrorMsg(
-        err?.message && err.message !== 'Failed to fetch'
-          ? err.message
-          : `Could not send right now. Please reach out directly at ${SITE_CONFIG.email}.`
-      )
+      if (err?.name === 'AbortError') {
+        setErrorMsg(
+          'Request timed out. Please try again or email naveenfreelance006@gmail.com directly.'
+        )
+      } else {
+        setErrorMsg(
+          err?.message ||
+            `Could not send right now. Please reach out directly at ${SITE_CONFIG.email}.`
+        )
+      }
+    } finally {
+      clearTimeout(timeoutId)
+      setIsSubmitting(false)
     }
   }
 
   const handleReset = () => {
-    setFormState({ name: '', email: '', message: '' })
-    setStatus('idle')
+    setFormState({ name: '', email: '', message: '', website: '' })
+    setIsSent(false)
+    setSubmittedName('')
     setErrorMsg('')
   }
 
@@ -185,17 +203,17 @@ export default function ContactSection() {
               {/* Right Column: Interactive Contact Form */}
               <div className="lg:col-span-6">
                 <div className="rounded-2xl border border-white/10 bg-[#08080b]/85 p-5 sm:p-7">
-                  {status === 'sent' ? (
+                  {isSent ? (
                     <div className="flex min-h-[320px] flex-col items-center justify-center text-center">
                       <span className="flex h-14 w-14 items-center justify-center rounded-full border border-emerald-400/40 bg-emerald-400/10 text-emerald-400">
                         <Check className="h-6 w-6" />
                       </span>
                       <h3 className="mt-5 font-display text-2xl font-bold text-[#f4f3ef]">
-                        Message Sent
+                        Message sent successfully!
                       </h3>
                       <p className="mt-2 max-w-sm text-sm leading-relaxed text-[#9e9eaa]">
-                        Thanks, {formState.name.trim()}! Your message has been
-                        received and I&apos;ll get back to you shortly.
+                        Thanks, {submittedName}! Your inquiry has been delivered
+                        and I&apos;ll get back to you shortly.
                       </p>
                       <button
                         type="button"
@@ -207,6 +225,28 @@ export default function ContactSection() {
                     </div>
                   ) : (
                     <form onSubmit={handleSubmit} noValidate className="space-y-4">
+                      {/* Honeypot spam trap (invisible to real visitors) */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
+                      >
+                        <label htmlFor="contact-website">Website</label>
+                        <input
+                          id="contact-website"
+                          name="website"
+                          type="text"
+                          tabIndex={-1}
+                          autoComplete="off"
+                          value={formState.website}
+                          onChange={(e) =>
+                            setFormState((prev) => ({
+                              ...prev,
+                              website: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+
                       <div>
                         <label
                           htmlFor="contact-name"
@@ -219,6 +259,7 @@ export default function ContactSection() {
                           name="name"
                           type="text"
                           required
+                          disabled={isSubmitting}
                           placeholder="Your name"
                           value={formState.name}
                           onChange={(e) =>
@@ -227,7 +268,7 @@ export default function ContactSection() {
                               name: e.target.value,
                             }))
                           }
-                          className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#f4f3ef] placeholder-[#5e5e6b] transition-colors focus:border-[#e5b869]/70 focus:bg-white/[0.05] focus:outline-none"
+                          className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#f4f3ef] placeholder-[#5e5e6b] transition-colors focus:border-[#e5b869]/70 focus:bg-white/[0.05] focus:outline-none disabled:opacity-60"
                         />
                       </div>
 
@@ -243,6 +284,7 @@ export default function ContactSection() {
                           name="email"
                           type="email"
                           required
+                          disabled={isSubmitting}
                           placeholder="you@example.com"
                           value={formState.email}
                           onChange={(e) =>
@@ -251,7 +293,7 @@ export default function ContactSection() {
                               email: e.target.value,
                             }))
                           }
-                          className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#f4f3ef] placeholder-[#5e5e6b] transition-colors focus:border-[#e5b869]/70 focus:bg-white/[0.05] focus:outline-none"
+                          className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#f4f3ef] placeholder-[#5e5e6b] transition-colors focus:border-[#e5b869]/70 focus:bg-white/[0.05] focus:outline-none disabled:opacity-60"
                         />
                       </div>
 
@@ -267,6 +309,7 @@ export default function ContactSection() {
                           name="message"
                           rows={4}
                           required
+                          disabled={isSubmitting}
                           placeholder="Tell me about your video edit, motion project, timeline, or goals..."
                           value={formState.message}
                           onChange={(e) =>
@@ -275,23 +318,23 @@ export default function ContactSection() {
                               message: e.target.value,
                             }))
                           }
-                          className="w-full resize-none rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#f4f3ef] placeholder-[#5e5e6b] transition-colors focus:border-[#e5b869]/70 focus:bg-white/[0.05] focus:outline-none"
+                          className="w-full resize-none rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#f4f3ef] placeholder-[#5e5e6b] transition-colors focus:border-[#e5b869]/70 focus:bg-white/[0.05] focus:outline-none disabled:opacity-60"
                         />
                       </div>
 
                       {errorMsg && (
-                        <p className="text-xs font-medium text-rose-400">
+                        <p role="alert" className="text-xs font-medium text-rose-400">
                           {errorMsg}
                         </p>
                       )}
 
                       <button
                         type="submit"
-                        disabled={status === 'submitting'}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#e5b869] px-6 py-3.5 text-sm font-semibold text-[#070709] transition-all duration-300 hover:bg-[#f4f3ef] hover:shadow-[0_0_28px_rgba(229,184,105,0.35)] disabled:opacity-60"
+                        disabled={isSubmitting}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#e5b869] px-6 py-3.5 text-sm font-semibold text-[#070709] transition-all duration-300 hover:bg-[#f4f3ef] hover:shadow-[0_0_28px_rgba(229,184,105,0.35)] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <Send className="h-4 w-4" />
-                        {status === 'submitting' ? 'Sending...' : 'Send Message'}
+                        {isSubmitting ? 'Sending...' : 'Send Message'}
                       </button>
                     </form>
                   )}

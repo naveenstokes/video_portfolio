@@ -7,10 +7,12 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "start": "node server.js"
   },
   "dependencies": {
     "lucide-react": "^1.86.0",
+    "nodemailer": "^10.6.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
