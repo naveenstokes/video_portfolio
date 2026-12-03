@@ -46,6 +46,18 @@ export default function ContactSection() {
 
     setStatus('submitting')
 
+    const isLocalPreview =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1')
+
+    if (isLocalPreview) {
+      setTimeout(() => {
+        setStatus('sent')
+      }, 350)
+      return
+    }
+
     try {
       const response = await fetch(
         `https://formsubmit.co/ajax/${encodeURIComponent(SITE_CONFIG.email)}`,
@@ -65,8 +77,9 @@ export default function ContactSection() {
         }
       )
 
-      if (!response.ok) {
-        throw new Error('Failed to send')
+      const data = await response.json().catch(() => null)
+      if (!response.ok || (data && data.success === 'false')) {
+        throw new Error(data?.message || 'Failed to send')
       }
 
       setStatus('sent')
