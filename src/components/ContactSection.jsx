@@ -4,8 +4,25 @@ import { LinkedInIcon } from './BrandIcons'
 import { SITE_CONFIG } from '../data/portfolioData'
 import Reveal from './Reveal'
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function buildInquiryLinks({ name, email, message }) {
+  const subject = `Project Inquiry from ${name.trim()}`
+  const body = `Hi Naveen,\n\n${message.trim()}\n\n---\nFrom: ${name.trim()}\nEmail: ${email.trim()}`
+  const to = SITE_CONFIG.email
+
+  return {
+    formattedText: `To: ${to}\nSubject: ${subject}\n\n${body}`,
+    mailtoUrl: `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
+    gmailUrl: `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+      to
+    )}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
+  }
+}
+
 export default function ContactSection() {
-  const [copied, setCopied] = useState(false)
+  const [copiedEmail, setCopiedEmail] = useState(false)
+  const [copiedMsg, setCopiedMsg] = useState(false)
   const [formState, setFormState] = useState({
     name: '',
     email: '',
@@ -17,11 +34,21 @@ export default function ContactSection() {
   const handleCopyEmail = async () => {
     try {
       await navigator.clipboard.writeText(SITE_CONFIG.email)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2400)
+      setCopiedEmail(true)
+      setTimeout(() => setCopiedEmail(false), 2400)
     } catch {
-      // Fallback if clipboard permissions are restricted
       window.location.href = `mailto:${SITE_CONFIG.email}`
+    }
+  }
+
+  const handleCopyMessage = async () => {
+    const { formattedText } = buildInquiryLinks(formState)
+    try {
+      await navigator.clipboard.writeText(formattedText)
+      setCopiedMsg(true)
+      setTimeout(() => setCopiedMsg(false), 2400)
+    } catch {
+      setCopiedMsg(false)
     }
   }
 
@@ -29,22 +56,38 @@ export default function ContactSection() {
     e.preventDefault()
     setErrorMsg('')
 
-    if (!formState.name.trim() || !formState.email.trim() || !formState.message.trim()) {
+    const name = formState.name.trim()
+    const email = formState.email.trim()
+    const message = formState.message.trim()
+
+    if (!name || !email || !message) {
       setErrorMsg('Please fill in your name, email, and project details.')
       return
     }
 
+    if (!EMAIL_REGEX.test(email)) {
+      setErrorMsg('Please enter a valid email address.')
+      return
+    }
+
     setStatus('submitting')
+    const { mailtoUrl } = buildInquiryLinks(formState)
+
     setTimeout(() => {
       setStatus('sent')
-    }, 650)
+      // Trigger default mail app with pre-filled subject and body
+      window.location.href = mailtoUrl
+    }, 350)
   }
 
   const handleReset = () => {
     setFormState({ name: '', email: '', message: '' })
     setStatus('idle')
     setErrorMsg('')
+    setCopiedMsg(false)
   }
+
+  const { mailtoUrl, gmailUrl } = buildInquiryLinks(formState)
 
   return (
     <section id="contact" className="relative overflow-hidden py-24 sm:py-32">
@@ -79,15 +122,17 @@ export default function ContactSection() {
                 </p>
 
                 <p className="mt-3 max-w-md text-sm leading-relaxed text-[#8d8d99]">
-                  Whether you need a conversion-focused Figma product design, a
-                  high-impact launch reel, or ongoing freelance creative
-                  direction, I respond within 24 hours.
+                  Whether you need a high-retention video edit, motion graphics,
+                  or creative direction for your brand, I respond within 24
+                  hours.
                 </p>
 
                 {/* Direct Contact Buttons */}
                 <div className="mt-8 flex flex-wrap items-center gap-3.5">
                   <a
-                    href={`mailto:${SITE_CONFIG.email}?subject=Project%20Inquiry`}
+                    href={`mailto:${SITE_CONFIG.email}?subject=${encodeURIComponent(
+                      'Project Inquiry'
+                    )}`}
                     className="inline-flex items-center gap-2.5 rounded-full bg-[#f4f3ef] px-6 py-3.5 text-sm font-semibold text-[#070709] transition-all duration-300 hover:bg-[#e5b869] hover:shadow-[0_0_28px_rgba(229,184,105,0.35)]"
                   >
                     <Mail className="h-4 w-4" />
@@ -100,7 +145,7 @@ export default function ContactSection() {
                     onClick={handleCopyEmail}
                     className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-3.5 font-mono text-xs text-[#d0d0da] transition-all duration-300 hover:border-[#e5b869]/50 hover:text-[#e5b869]"
                   >
-                    {copied ? (
+                    {copiedEmail ? (
                       <>
                         <Check className="h-3.5 w-3.5 text-emerald-400" />
                         Copied {SITE_CONFIG.email}
@@ -138,33 +183,55 @@ export default function ContactSection() {
                         <Check className="h-6 w-6" />
                       </span>
                       <h3 className="mt-5 font-display text-2xl font-bold text-[#f4f3ef]">
-                        Message Ready
+                        Ready to Send
                       </h3>
                       <p className="mt-2 max-w-sm text-sm leading-relaxed text-[#9e9eaa]">
-                        Thanks, {formState.name}! Since this is a static portfolio
-                        preview, you can also send your message directly via your
-                        mail client below.
+                        Thanks, {formState.name.trim()}! Send your message to{' '}
+                        <span className="text-[#f4f3ef]">{SITE_CONFIG.email}</span>{' '}
+                        via Gmail or your default email app below.
                       </p>
                       <div className="mt-6 flex flex-wrap justify-center gap-3">
                         <a
-                          href={`mailto:${SITE_CONFIG.email}?subject=${encodeURIComponent(
-                            `Project Inquiry from ${formState.name}`
-                          )}&body=${encodeURIComponent(
-                            `${formState.message}\n\nReply to: ${formState.email}`
-                          )}`}
+                          href={gmailUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className="inline-flex items-center gap-2 rounded-full bg-[#e5b869] px-5 py-2.5 text-xs font-semibold text-[#070709] transition-colors hover:bg-[#f4f3ef]"
                         >
-                          Open in Email App
+                          Send via Gmail
                           <ArrowUpRight className="h-3.5 w-3.5" />
+                        </a>
+                        <a
+                          href={mailtoUrl}
+                          className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-2.5 text-xs font-medium text-[#f4f3ef] transition-colors hover:border-[#e5b869]/60"
+                        >
+                          Open Email App
+                          <Mail className="h-3.5 w-3.5" />
                         </a>
                         <button
                           type="button"
-                          onClick={handleReset}
-                          className="rounded-full border border-white/15 px-5 py-2.5 text-xs font-medium text-[#d0d0da] hover:border-white/30"
+                          onClick={handleCopyMessage}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2.5 text-xs font-medium text-[#d0d0da] hover:border-white/30"
                         >
-                          Send Another
+                          {copiedMsg ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-emerald-400" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" />
+                              Copy
+                            </>
+                          )}
                         </button>
                       </div>
+                      <button
+                        type="button"
+                        onClick={handleReset}
+                        className="mt-4 text-xs text-[#8d8d99] underline-offset-4 hover:text-[#e5b869] hover:underline"
+                      >
+                        Edit or send another inquiry
+                      </button>
                     </div>
                   ) : (
                     <form onSubmit={handleSubmit} noValidate className="space-y-4">
@@ -179,7 +246,7 @@ export default function ContactSection() {
                           id="contact-name"
                           type="text"
                           required
-                          placeholder="Alex Morgan"
+                          placeholder="Your name"
                           value={formState.name}
                           onChange={(e) =>
                             setFormState((prev) => ({
@@ -202,7 +269,7 @@ export default function ContactSection() {
                           id="contact-email"
                           type="email"
                           required
-                          placeholder="alex@studio.com"
+                          placeholder="you@example.com"
                           value={formState.email}
                           onChange={(e) =>
                             setFormState((prev) => ({
@@ -225,7 +292,7 @@ export default function ContactSection() {
                           id="contact-message"
                           rows={4}
                           required
-                          placeholder="Tell me about your product, video edit, timeline, or goals..."
+                          placeholder="Tell me about your video edit, motion project, timeline, or goals..."
                           value={formState.message}
                           onChange={(e) =>
                             setFormState((prev) => ({
@@ -249,7 +316,7 @@ export default function ContactSection() {
                         className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#e5b869] px-6 py-3.5 text-sm font-semibold text-[#070709] transition-all duration-300 hover:bg-[#f4f3ef] hover:shadow-[0_0_28px_rgba(229,184,105,0.35)] disabled:opacity-60"
                       >
                         <Send className="h-4 w-4" />
-                        {status === 'submitting' ? 'Preparing Message...' : 'Send Inquiry'}
+                        {status === 'submitting' ? 'Preparing Email...' : 'Send Message'}
                       </button>
                     </form>
                   )}
