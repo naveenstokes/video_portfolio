@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, Film, Sparkles } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Sparkles } from 'lucide-react'
 import { FigmaIcon, LinkedInIcon, YouTubeIcon } from './BrandIcons'
 import { SITE_CONFIG } from '../data/portfolioData'
 
@@ -48,8 +48,8 @@ export default function Hero() {
 
       {/* Main Hero Content */}
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-5 sm:px-8">
-        {/* Top Status & Name Badge */}
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        {/* Top Status Badge */}
+        <div className="mb-8 flex flex-wrap items-center gap-4">
           <div className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 backdrop-blur-md">
             <span className="relative flex h-2.5 w-2.5">
               <span className="animate-pulse-ring absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
@@ -58,11 +58,6 @@ export default function Hero() {
             <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#d0d0da]">
               {SITE_CONFIG.availability}
             </span>
-          </div>
-
-          <div className="hidden items-center gap-2 font-mono text-xs text-[#9a9aa6] sm:flex">
-            <Film className="h-3.5 w-3.5 text-[#e5b869]" />
-            <span>SHOWREEL 2026 // 4K · 60FPS</span>
           </div>
         </div>
 
