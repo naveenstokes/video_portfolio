@@ -3,7 +3,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, loadEnv } from 'vite'
 import { handleContactRequest } from './server/contactHandler.js'
 
-function attachContactMiddleware(middlewares, env) {
+function attachContactMiddleware(middlewares, getEnv) {
   middlewares.use('/api/contact', (req, res) => {
     const chunks = []
     let totalBytes = 0
@@ -44,7 +44,7 @@ function attachContactMiddleware(middlewares, env) {
         method: req.method,
         body: parsedBody,
         ip,
-        env: { ...process.env, ...env },
+        env: { ...process.env, ...getEnv() },
       })
 
       res.statusCode = result.status
@@ -65,12 +65,14 @@ function contactApiPlugin() {
   return {
     name: 'contact-api-middleware',
     configureServer(server) {
-      const env = loadEnv(server.config.mode, process.cwd(), '')
-      attachContactMiddleware(server.middlewares, env)
+      attachContactMiddleware(server.middlewares, () =>
+        loadEnv(server.config.mode, process.cwd(), '')
+      )
     },
     configurePreviewServer(server) {
-      const env = loadEnv(server.config.mode, process.cwd(), '')
-      attachContactMiddleware(server.middlewares, env)
+      attachContactMiddleware(server.middlewares, () =>
+        loadEnv(server.config.mode, process.cwd(), '')
+      )
     },
   }
 }
